@@ -1,0 +1,104 @@
+# Usage:
+# from excel_pid_manager import xl_pid_mgr
+# xl_pid_mgr.storage_txt_filepath = {.txt PATH STR} to change the storage path; otherwise, it will be stored in a filepath under appdata unique to the running path of the parent script
+# Call xl_pid_mgr.get() to get a list of PIDs before initializing a new insatnce of EXCEL.exe
+# Call xl_pid_mgr.record() immediately after initializing a new instance to write any new Xl PIDs to the record
+# Or call xl_pid_mgr.record(pid = [#####, #####]) or xl_pid_mgr.record(hwnd = [#####, #####]) to manually write
+# Call xl_pid_mgr.clean() to kill old Excel instances spawned by the current script
+
+import psutil
+import os
+from pathlib import Path
+import sys
+import hashlib
+from typing import List, Union
+
+class XlPid():
+
+    def __init__(self, storage_txt_filepath):
+        import os
+        if not storage_txt_filepath.lower().endswith('.txt'):
+            raise Exception(f'Xl PID Manager storage_txt_filepath: "{storage_txt_filepath}" must be a .txt file')
+        if not os.path.exists(storage_txt_filepath):
+            os.makedirs(os.path.dirname(storage_txt_filepath), exist_ok = True)
+            with open(storage_txt_filepath, 'w') as f:
+                pass
+        self.storage_txt_filepath = storage_txt_filepath
+        self.all_xl_pid_set = set()
+        self.owned_xl_pid_set = set()
+        return
+
+    def get(self):
+        # Get list of all existing Excel processes' PIDs
+        for process in psutil.process_iter(['pid', 'name']):
+            if process.info['name'].lower() == 'excel.exe':
+                self.all_xl_pid_set.add(process.info['pid'])
+        return
+    
+    def record(self, pid: Union[int, str, List[Union[int, str]]] = [], hwnd: Union[int, str, List[Union[int, str]]] = [], verbose = False):
+        input_list = []
+        if pid:
+            input_list.extend(pid if isinstance(pid, list) else [pid])
+        if hwnd:
+            import win32process
+            if isinstance(hwnd, list):
+                for tmp_hwnd in hwnd:
+                    thread_id, tmp_pid = win32process.GetWindowThreadProcessId(int(str(tmp_hwnd).strip()))
+                    input_list.append(tmp_pid)
+            else:
+                thread_id, tmp_pid = win32process.GetWindowThreadProcessId(int(str(hwnd).strip()))
+                input_list.append(tmp_pid)
+        for tmp_pid in input_list:
+            if verbose:
+                print(f'Recording Xl PID: {tmp_pid}')
+            self.owned_xl_pid_set.add(str(tmp_pid).strip())
+        # Write all PIDs which were not found by get(self)
+        if not input_list:
+            for process in psutil.process_iter(['pid', 'name']):
+                if (process.info['name'].lower() == 'excel.exe') and (process.info['pid'] not in self.all_xl_pid_set):
+                    if verbose:
+                        print(f'Recording Xl PID: {str(process.info["pid"])}')
+                    self.owned_xl_pid_set.add(str(process.info['pid']))
+        if self.owned_xl_pid_set:
+            with open(self.storage_txt_filepath, 'a') as f:
+                f.writelines(self.owned_xl_pid_set)
+            if verbose:
+                print(f'Xl PIDs {self.owned_xl_pid_set} written to {self.storage_txt_filepath}')
+        # Clear PID lists
+        self.all_xl_pid_set = set()
+        self.owned_xl_pid_set = set()
+        return
+    
+    def clear(self, verbose = False):
+        # Try to get a PID kill list and kill if they are Excel processes
+        pid_kill_list = []
+        try:
+            if verbose:
+                print(f'Attempting Xl PID read from {self.storage_txt_filepath}')
+            with open(self.storage_txt_filepath, 'r') as f:
+                pid_kill_list = f.readlines()
+            for pid_str in pid_kill_list:
+                try:
+                    pid_int = int(pid_str.strip())
+                    if 'excel' in psutil.Process(pid_int).name().lower():
+                        if verbose:
+                            print(f'Trying to kill Xl PID: {pid_str}')
+                        psutil.Process(pid_int).terminate()
+                except:
+                    pass
+        except:
+            pass
+        # Clear storage txt filepath
+        try:
+            with open(self.storage_txt_filepath, 'w') as f:
+                pass
+        except:
+            pass
+        return
+
+called_path = Path(sys.argv[0]).resolve()
+called_path_hash = hashlib.md5(str(called_path).encode()).hexdigest()
+uniq_appdata_dir = os.path.join(os.getenv('LOCALAPPDATA'), 'python', 'XlPid', called_path_hash)
+os.makedirs(uniq_appdata_dir, exist_ok = True)
+storage_txt_filepath = os.path.join(uniq_appdata_dir, 'xl_pids.txt')
+xl_pid_mgr = XlPid(storage_txt_filepath = storage_txt_filepath)
