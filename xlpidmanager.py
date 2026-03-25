@@ -69,7 +69,7 @@ class XlPid():
         self.owned_xl_pid_set = set()
         return
     
-    def clear(self, verbose = False):
+    def clear(self, kill_wait_s: int = 2, verbose: bool = False):
         # Try to get a PID kill list and kill if they are Excel processes
         pid_kill_list = []
         try:
@@ -86,14 +86,34 @@ class XlPid():
                         psutil.Process(pid_int).terminate()
                 except:
                     pass
-        except:
-            pass
+        except Exception as e:
+            if verbose:
+                print(f'XlPid.clear() excepted: {e}')
         # Clear storage txt filepath
         try:
             with open(self.storage_txt_filepath, 'w') as f:
                 pass
-        except:
-            pass
+        except Exception as e:
+            if verbose:
+                print(f'XlPid.clear() excepted: {e}')
+        # Wait for the kill to complete
+        try:
+            for pid_str in pid_kill_list:
+                try:
+                    pid_int = int(pid_str.strip())
+                    if 'excel' in psutil.Process(pid_int).name().lower():
+                        kill_proc = psutil.Process(pid_int)
+                        try:
+                            kill_proc.wait(timeout = kill_wait_s)
+                        except psutil.TimeoutExpired:
+                            if verbose:
+                                print(f'Trying again to kill Xl PID: {pid_str}')
+                            kill_proc.terminate()
+                except:
+                    pass
+        except Exception as e:
+            if verbose:
+                print(f'XlPid.clear() excepted: {e}')
         return
 
 called_path = Path(sys.argv[0]).resolve()
