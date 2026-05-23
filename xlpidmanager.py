@@ -3,8 +3,10 @@
 # xl_pid_mgr.storage_txt_filepath = {.txt PATH STR} to change the storage path; otherwise, it will be stored in a filepath under appdata unique to the running path of the parent script
 # Call xl_pid_mgr.get() to get a list of PIDs before initializing a new insatnce of EXCEL.exe
 # Call xl_pid_mgr.record() immediately after initializing a new instance to write any new Xl PIDs to the record
-# Or call xl_pid_mgr.record(pid = [#####, #####]) or xl_pid_mgr.record(hwnd = [#####, #####]) to manually write
-# Call xl_pid_mgr.clean() to kill old Excel instances spawned by the current script
+# Or call xl_pid_mgr.record(pid = [#####, #####]) or xl_pid_mgr.record(hwnd = [#####, #####]) to manually write; [#####, #####] may be a list of strings, a list of ints, a string, or an int
+# Call xl_pid_mgr.clear() to kill old Excel instances which were previously spawned by the current script path
+
+
 
 import psutil
 import os
@@ -13,9 +15,11 @@ import sys
 import hashlib
 from typing import List, Union
 
+
+
 class XlPid():
 
-    def __init__(self, storage_txt_filepath):
+    def __init__(self, storage_txt_filepath: str):
         import os
         if not storage_txt_filepath.lower().endswith('.txt'):
             raise Exception(f'Xl PID Manager storage_txt_filepath: "{storage_txt_filepath}" must be a .txt file')
@@ -61,7 +65,7 @@ class XlPid():
                     self.owned_xl_pid_set.add(str(process.info['pid']))
         if self.owned_xl_pid_set:
             with open(self.storage_txt_filepath, 'a') as f:
-                f.writelines(self.owned_xl_pid_set)
+                f.writelines(pid + '\n' for pid in self.owned_xl_pid_set)
             if verbose:
                 print(f'Xl PIDs {self.owned_xl_pid_set} written to {self.storage_txt_filepath}')
         # Clear PID lists
@@ -84,15 +88,14 @@ class XlPid():
                         if verbose:
                             print(f'Trying to kill Xl PID: {pid_str}')
                         psutil.Process(pid_int).terminate()
+                        self.rm_pid(pid_str = pid_str)
+                except psutil.NoSuchProcess as e:
+                    if verbose:
+                        print(f'PID {pid_str} does not exist; removing from storage...')
+                        self.rm_pid(pid_str = pid_str)
                 except:
-                    pass
-        except Exception as e:
-            if verbose:
-                print(f'XlPid.clear() excepted: {e}')
-        # Clear storage txt filepath
-        try:
-            with open(self.storage_txt_filepath, 'w') as f:
-                pass
+                    if verbose:
+                        print(f'XlPid.clear() excepted: {e}')
         except Exception as e:
             if verbose:
                 print(f'XlPid.clear() excepted: {e}')
@@ -109,12 +112,27 @@ class XlPid():
                             if verbose:
                                 print(f'Trying again to kill Xl PID: {pid_str}')
                             kill_proc.terminate()
-                except:
+                except psutil.NoSuchProcess as e:
                     pass
+                except Exception as e:
+                    if verbose:
+                        print(f'XlPid.clear() excepted: {e}')
         except Exception as e:
             if verbose:
                 print(f'XlPid.clear() excepted: {e}')
         return
+    
+    def rm_pid(self, pid_str: str):
+        with open(self.storage_txt_filepath, 'r') as f:
+            current_list = f.readlines()
+        current_list = [pid.strip() for pid in current_list]
+        new_list = [pid for pid in current_list if pid != pid_str]
+        with open(self.storage_txt_filepath, 'w') as f:
+            f.writelines(pid + '\n' for pid in new_list)
+        print(f'DEBUG: Removed {pid_str}.')
+        return
+
+
 
 called_path = Path(sys.argv[0]).resolve()
 called_path_hash = hashlib.md5(str(called_path).encode()).hexdigest()
