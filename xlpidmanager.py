@@ -1,10 +1,29 @@
-# Usage:
-# from xlpidmanager import xl_pid_mgr
-# xl_pid_mgr.storage_txt_filepath = {.txt PATH STR} to change the storage path; otherwise, it will be stored in a filepath under appdata unique to the running path of the parent script
-# Call xl_pid_mgr.get() to get a list of PIDs before initializing a new instance of EXCEL.exe
-# Call xl_pid_mgr.record() immediately after initializing a new instance to write any new Xl PIDs to the record
-# Or call xl_pid_mgr.record(pid = [#####, #####]) or xl_pid_mgr.record(hwnd = [#####, #####]) to manually write; [#####, #####] may be a list of strings, a list of ints, a string, or an int
-# Call xl_pid_mgr.clear() to kill old Excel instances which were previously spawned by the current script path
+# Usage (update local package if site-packages is present, then import local package):
+#
+# try:
+#     from xlpidmanager import xl_pid_mgr_pkg_updater
+#     xl_pid_mgr_pkg_updater()
+# except Exception:
+#     pass
+# from xl_pid_manager import xl_pid_mgr
+#
+# Usage (optional storage path):
+#
+# xl_pid_mgr.storage_txt_filepath = r'.txt PATH STR'
+# storage_txt_filepath defaults to an appdata filepath unique to the parent script path
+#
+# Usage (snapshot, record, clear):
+#
+# xl_pid_mgr.get()
+# xl_pid_mgr.record()
+# xl_pid_mgr.clear()
+# xl_pid_mgr.clear(verbose = True)
+#
+# Usage (manual pid / hwnd):
+#
+# xl_pid_mgr.record(pid = [#####, #####])
+# xl_pid_mgr.record(hwnd = [#####, #####])
+# record(pid = ...) / record(hwnd = ...) may be a list of strings, a list of ints, a string, or an int
 
 
 
